@@ -69,12 +69,11 @@ export function UpiPaymentModal({
   const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
   const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
 
-  // WhatsApp confirmation state (Step 2)
+  // WhatsApp confirmation state (Step 3)
   const coupleWhatsappRaw = couple.whatsappNumber || couple.mobileNumber || "";
   const coupleWhatsappFormatted = formatWhatsAppPhone(coupleWhatsappRaw);
   const hasCoupleWhatsapp = coupleWhatsappFormatted.length >= 11;
 
-  const [sendWhatsapp, setSendWhatsapp] = useState(hasCoupleWhatsapp);
   const [whatsappEdited, setWhatsappEdited] = useState(false);
   const [whatsappMessage, setWhatsappMessage] = useState("");
 
@@ -209,10 +208,6 @@ export function UpiPaymentModal({
       setStep(3);
       if (onSuccessContribution) {
         onSuccessContribution();
-      }
-
-      if (sendWhatsapp && hasCoupleWhatsapp) {
-        window.open(getWhatsappUrl(), "_blank", "noopener,noreferrer");
       }
     } catch (err: any) {
       setErrorMsg(err.message || "An error occurred while submitting.");
@@ -610,41 +605,6 @@ export function UpiPaymentModal({
               </div>
             )}
 
-            {/* WhatsApp Confirmation Checkbox + Editable Message */}
-            {hasCoupleWhatsapp && (
-              <div className="rounded-xl bg-emerald-950/30 border border-emerald-500/35 p-3 space-y-2.5">
-                <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={sendWhatsapp}
-                    onChange={(e) => setSendWhatsapp(e.target.checked)}
-                    className="h-4 w-4 rounded border-emerald-500/60 bg-black/60 text-emerald-500 focus:ring-emerald-500"
-                  />
-                  <span className="text-xs font-semibold text-emerald-200 flex items-center gap-1.5">
-                    <MessageCircle className="h-3.5 w-3.5 text-emerald-400" />
-                    <span>Send confirmation on WhatsApp to {coupleFullName}</span>
-                  </span>
-                </label>
-
-                {sendWhatsapp && (
-                  <div>
-                    <label className="block text-[10px] text-emerald-300/80 mb-1">
-                      Message (you can edit before sending):
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={whatsappMessage}
-                      onChange={(e) => {
-                        setWhatsappEdited(true);
-                        setWhatsappMessage(e.target.value);
-                      }}
-                      className="w-full rounded-lg bg-black/50 border border-emerald-500/30 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-
             <div className="flex items-center gap-3 pt-1">
               <button
                 type="button"
@@ -690,8 +650,26 @@ export function UpiPaymentModal({
               {t.thank_you_hint}
             </div>
 
+            {hasCoupleWhatsapp && (
+              <div className="rounded-xl bg-emerald-950/30 border border-emerald-500/35 p-3.5 space-y-2 text-left max-w-sm mx-auto">
+                <label className="block text-xs font-semibold text-emerald-200 flex items-center gap-1.5">
+                  <MessageCircle className="h-3.5 w-3.5 text-emerald-400" />
+                  <span>Send WhatsApp confirmation to {coupleFullName} (optional):</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={whatsappMessage}
+                  onChange={(e) => {
+                    setWhatsappEdited(true);
+                    setWhatsappMessage(e.target.value);
+                  }}
+                  className="w-full rounded-lg bg-black/50 border border-emerald-500/30 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"
+                />
+              </div>
+            )}
+
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
-              {sendWhatsapp && hasCoupleWhatsapp && (
+              {hasCoupleWhatsapp && (
                 <a
                   href={getWhatsappUrl()}
                   target="_blank"
