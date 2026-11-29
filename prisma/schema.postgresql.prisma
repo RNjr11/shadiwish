@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// NextAuth User model
+model User {
+  id            String         @id @default(cuid())
+  name          String?
+  email         String?        @unique
+  emailVerified DateTime?
+  image         String?
+  role          String         @default("USER")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  coupleProfile CoupleProfile?
+}
+
+// NextAuth Account model
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+// NextAuth Session model
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// NextAuth Verification Token
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// Couple Profile
+model CoupleProfile {
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  partner1Name   String
+  partner2Name   String
+  weddingDate    DateTime
+  slug           String    @unique
+  upiId          String
+  mobileNumber   String?
+  whatsappNumber String?
+  story          String?   @default("")
+  venue          String?   @default("")
+  coverPhotoUrl  String?   @default("/themes/royal-maroon-bg.svg")
+  theme          String    @default("royal-maroon")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  wishes         Wish[]
+
+  @@index([slug])
+}
+
+// Wish / Milestone Model
+model Wish {
+  id              String         @id @default(cuid())
+  coupleProfileId String
+  coupleProfile   CoupleProfile  @relation(fields: [coupleProfileId], references: [id], onDelete: Cascade)
+  title           String
+  description     String?        @default("")
+  category        String         @default("Custom")
+  targetAmount    Int
+  photoUrl        String?
+  isLocked        Boolean        @default(false)
+  displayOrder    Int            @default(0)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  contributions   Contribution[]
+
+  @@index([coupleProfileId])
+}
+
+// Shagun Contribution
+model Contribution {
+  id              String    @id @default(cuid())
+  wishId          String
+  wish            Wish      @relation(fields: [wishId], references: [id], onDelete: Cascade)
+  guestName       String
+  guestPhone      String?
+  amount          Int
+  blessingMessage String?
+  screenshotPath  String?
+  utrNumber       String?
+  status          String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  thankYouNote    String?
+  thankYouSentAt  DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([wishId])
+  @@index([status])
+}
