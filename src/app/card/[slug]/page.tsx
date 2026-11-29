@@ -16,66 +16,91 @@ export async function generateMetadata(
   { params }: CardPageProps,
   parent: ResolvingMetadata
 ): Promise<Metadata> {
-  const profile = await prisma.coupleProfile.findUnique({
-    where: { slug: params.slug },
-  });
-
-  if (!profile) {
-    return {
-      title: "Wedding Card Not Found - ShadiWish",
-    };
-  }
-
-  const coupleNames = `${profile.partner1Name} & ${profile.partner2Name}`;
-  const weddingDateStr = formatWeddingDate(profile.weddingDate);
-
-  const title = `${coupleNames}'s Wedding Wishlist & Shagun Card`;
-  const description = `We invite you to celebrate our wedding on ${weddingDateStr}. Shower your blessings and explore our wedding wishlist!`;
-
   // Build absolute base URL for WhatsApp / OpenGraph crawlers
   const reqHeaders = headers();
   const host = reqHeaders.get("x-forwarded-host") || reqHeaders.get("host");
   const proto = reqHeaders.get("x-forwarded-proto") || "https";
+  const envUrl = process.env.NEXTAUTH_URL?.replace(/\/$/, "");
+  const isLocalEnv = !envUrl || envUrl.includes("localhost") || envUrl.includes("127.0.0.1");
+
   const baseUrl =
-    process.env.NEXTAUTH_URL?.replace(/\/$/, "") ||
-    (host ? `${proto}://${host}` : "http://localhost:3000");
+    (host && !host.includes("localhost") && !host.includes("127.0.0.1")
+      ? `${proto}://${host}`
+      : null) ||
+    (!isLocalEnv ? envUrl : null) ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : "https://shadiwish.vercel.app");
 
-  // Use the couple's uploaded photo if it's a raster image (WhatsApp does not render SVGs in og:image)
-  const cover = profile.coverPhotoUrl || "";
-  const isRasterCover =
-    cover && !cover.toLowerCase().endsWith(".svg");
-  const rawImagePath = isRasterCover
-    ? cover
-    : `/card/${params.slug}/opengraph-image`;
-  const ogImageUrl = rawImagePath.startsWith("http")
-    ? rawImagePath
-    : `${baseUrl}${rawImagePath.startsWith("/") ? "" : "/"}${rawImagePath}`;
+  try {
+    const profile = await prisma.coupleProfile.findUnique({
+      where: { slug: params.slug },
+    });
 
-  return {
-    metadataBase: new URL(baseUrl),
-    title,
-    description,
-    openGraph: {
+    if (!profile) {
+      return {
+        metadataBase: new URL(baseUrl),
+        title: "Wedding Card Not Found - ShadiWish",
+      };
+    }
+
+    const coupleNames = `${profile.partner1Name} & ${profile.partner2Name}`;
+    const weddingDateStr = formatWeddingDate(profile.weddingDate);
+
+    const title = `${coupleNames}'s Wedding Card`;
+    const description = `Join our wedding celebration on ${weddingDateStr}. Send your blessings and shagun!`;
+
+    // Use the couple's uploaded photo if it's a raster image (WhatsApp does not render SVGs in og:image)
+    const cover = profile.coverPhotoUrl || "";
+    const isRasterCover = cover && !cover.toLowerCase().endsWith(".svg");
+    const rawImagePath = isRasterCover
+      ? cover
+      : `/card/${params.slug}/opengraph-image`;
+    const ogImageUrl = rawImagePath.startsWith("http")
+      ? rawImagePath
+      : `${baseUrl}${rawImagePath.startsWith("/") ? "" : "/"}${rawImagePath}`;
+
+    return {
+      metadataBase: new URL(baseUrl),
       title,
       description,
-      url: `${baseUrl}/card/${params.slug}`,
-      type: "website",
-      images: [
-        {
-          url: ogImageUrl,
-          width: 600,
-          height: 600,
-          alt: `${coupleNames} Wedding Invitation`,
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      images: [ogImageUrl],
-    },
-  };
+      openGraph: {
+        title,
+        description,
+        url: `${baseUrl}/card/${params.slug}`,
+        siteName: "ShadiWish",
+        type: "website",
+        images: [
+          {
+            url: ogImageUrl,
+            width: isRasterCover ? 600 : 1200,
+            height: isRasterCover ? 600 : 630,
+            alt: `${coupleNames} Wedding Invitation`,
+          },
+        ],
+      },
+      twitter: {
+        card: "summary_large_image",
+        title,
+        description,
+        images: [ogImageUrl],
+      },
+    };
+  } catch (err) {
+    console.error("Metadata generation error:", err);
+    return {
+      metadataBase: new URL(baseUrl),
+      title: "ShadiWish Wedding Card",
+      description: "Join our wedding celebration and send your blessings!",
+      openGraph: {
+        title: "ShadiWish Wedding Card",
+        description: "Join our wedding celebration and send your blessings!",
+        url: `${baseUrl}/card/${params.slug}`,
+        type: "website",
+        images: [`${baseUrl}/opengraph-image`],
+      },
+    };
+  }
 }
 
 export default async function CardPage({ params }: CardPageProps) {
